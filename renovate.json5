@@ -6,26 +6,4 @@
     'github>giantswarm/renovate-presets:disable-upstream-charts.json5',
   ],
   automerge: true,
-  customManagers: [
-    {
-      customType: 'regex',
-      managerFilePatterns: [
-        '/(^|/)vendir\\.yml$/',
-      ],
-      matchStrings: [
-        '# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?: registryUrl=(?<registryUrl>[^\\s]+))?\\n\\s+version: "(?<currentValue>[^"\\n]+)"',
-      ],
-      versioningTemplate: 'semver',
-    },
-  ],
-  packageRules: [
-    {
-      matchFileNames: [
-        'vendir.yml',
-      ],
-      branchPrefix: 'renovate/vendir/',
-      prCreation: 'approval',
-      groupName: 'teleport-upstream',
-    },
-  ],
 }

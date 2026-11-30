@@ -6,7 +6,7 @@ directories:
   - path: .
     helmChart:
       name: "teleport-kube-agent"
-      # renovate: datasource=helm depName=teleport-kube-agent registryUrl=https://charts.releases.teleport.dev
+      # Set automatically to the Teleport cluster version by teleport-fleet; Renovate does not manage it.
       version: "18.11.13"
       repository:
         url: https://charts.releases.teleport.dev
