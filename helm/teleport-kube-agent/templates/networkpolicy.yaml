@@ -1,18 +1,167 @@
+{{- $agent := index .Values "teleport-kube-agent" }}
+{{- $proxy := deepCopy .Values.cluster.proxy | mustMerge .Values.proxy }}
+{{- $teleportPort := regexFind "[0-9]+$" (regexFind ":[0-9]+$" $agent.proxyAddr) | default "443" }}
+{{- $proxyPorts := list }}
+{{- if and $proxy.http $proxy.https $proxy.noProxy }}
+{{- range (list $proxy.http $proxy.https) }}
+{{- $url := urlParse . }}
+{{- $port := regexFind "[0-9]+$" (regexFind ":[0-9]+$" $url.host) | default (ternary "443" "80" (eq $url.scheme "https")) }}
+{{- $proxyPorts = append $proxyPorts $port }}
+{{- end }}
+{{- end }}
+{{- $egressPorts := append $proxyPorts $teleportPort | uniq }}
+{{- $needsDNS := not (has .Release.Namespace (list "kube-system" "giantswarm")) }}
+{{- $deleteHook := not $agent.skipHooks }}
+{{- if .Values.ciliumNetworkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  egress:
+  {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    # Kubernetes access proxied by the agent, and the upgrade hook Job.
+    - toEntities:
+        - kube-apiserver
+    # Reverse tunnel to the Teleport proxy, directly or through the HTTP(S) proxy.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+          {{- range $egressPorts }}
+            - port: {{ . | quote }}
+              protocol: TCP
+          {{- end }}
+    {{- if $needsDNS }}
+    {{- include "networkpolicy.ciliumDNSEgress" . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+  ingress:
+  {{- with .Values.ciliumNetworkPolicy.ingress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+  {{- if $agent.podMonitor.enabled }}
+    # Metrics scraping on the diag port.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy-metrics
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  {{- else }}
+    - {}
+  {{- end }}
+  {{- end }}
+{{- if $deleteHook }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-delete-hook
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-delete
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  endpointSelector:
+    matchLabels:
+      job-name: {{ .Release.Name }}-delete-hook
+  egress:
+    - toEntities:
+        - kube-apiserver
+    {{- if $needsDNS }}
+    {{- include "networkpolicy.ciliumDNSEgress" . | nindent 4 }}
+    {{- end }}
+  ingress:
+    - {}
+{{- end }}
+{{- else }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}
   namespace: {{ .Release.Namespace }}
   labels:
-    app: {{ .Release.Name }}
+    {{- include "labels.common" . | nindent 4 }}
 spec:
-  egress:
-  - {}
-  ingress:
-  - {}
   podSelector:
     matchLabels:
       app: {{ .Release.Name }}
   policyTypes:
-  - Egress
-  - Ingress
+    - Ingress
+    - Egress
+  {{- if $agent.podMonitor.enabled }}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+              app.kubernetes.io/instance: alloy-metrics
+      ports:
+        - port: 3000
+          protocol: TCP
+  {{- else }}
+  ingress: []
+  {{- end }}
+  egress:
+    - ports:
+        - port: 443
+          protocol: TCP
+        - port: 6443
+          protocol: TCP
+        {{- range without $egressPorts "443" "6443" }}
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- if $needsDNS }}
+    {{- include "networkpolicy.dnsEgress" . | nindent 4 }}
+    {{- end }}
+{{- if $deleteHook }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-delete-hook
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-delete
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  podSelector:
+    matchLabels:
+      job-name: {{ .Release.Name }}-delete-hook
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    - ports:
+        - port: 443
+          protocol: TCP
+        - port: 6443
+          protocol: TCP
+    {{- if $needsDNS }}
+    {{- include "networkpolicy.dnsEgress" . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
