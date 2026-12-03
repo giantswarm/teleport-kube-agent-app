@@ -12,6 +12,8 @@
 {{- $egressPorts := append $proxyPorts $teleportPort | uniq }}
 {{- $needsDNS := not (has .Release.Namespace (list "kube-system" "giantswarm")) }}
 {{- $deleteHook := not $agent.skipHooks }}
+{{- $roles := splitList "," (nospace $agent.roles) }}
+{{- $proxiesTargets := or (has "app" $roles) (has "db" $roles) }}
 {{- if .Values.ciliumNetworkPolicy.enabled }}
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -40,6 +42,11 @@ spec:
             - port: {{ . | quote }}
               protocol: TCP
           {{- end }}
+    {{- if $proxiesTargets }}
+    # Applications and databases proxied by the agent, wherever they run in the cluster.
+    - toEntities:
+        - cluster
+    {{- end }}
     {{- if $needsDNS }}
     {{- include "networkpolicy.ciliumDNSEgress" . | nindent 4 }}
     {{- end }}
@@ -130,6 +137,11 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
+    {{- if $proxiesTargets }}
+    # Applications and databases proxied by the agent, wherever they run in the cluster.
+    - to:
+        - namespaceSelector: {}
+    {{- end }}
     {{- if $needsDNS }}
     {{- include "networkpolicy.dnsEgress" . | nindent 4 }}
     {{- end }}
