@@ -5,20 +5,14 @@
         "ciliumNetworkPolicy": {
             "type": "object",
             "properties": {
+                "egress": {
+                    "type": "array"
+                },
                 "enabled": {
                     "type": "boolean"
                 },
-                "egress": {
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
                 "ingress": {
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
+                    "type": "array"
                 }
             }
         },
