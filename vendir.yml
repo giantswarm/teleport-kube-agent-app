@@ -7,7 +7,7 @@ directories:
     helmChart:
       name: "teleport-kube-agent"
       # Set automatically to the Teleport cluster version by teleport-fleet; Renovate does not manage it.
-      version: "18.11.13"
+      version: "18.11.18"
       repository:
         url: https://charts.releases.teleport.dev
     newRootPath: .

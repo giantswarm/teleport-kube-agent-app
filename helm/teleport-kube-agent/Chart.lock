@@ -1,6 +1,6 @@
 dependencies:
 - name: teleport-kube-agent
   repository: ""
-  version: 18.11.13
-digest: sha256:f16c4a20c4c1777072b9713788210caf4c3c6d69c6077c4043139f78b02ec241
-generated: "2026-11-21T03:06:42.691943027Z"
+  version: 18.11.18
+digest: sha256:2635f61c5eb3b2b8ad55bc2036478a50c11ef6625c4bcec78b9df95598afa503
+generated: "2026-12-17T14:42:06.673849327Z"
