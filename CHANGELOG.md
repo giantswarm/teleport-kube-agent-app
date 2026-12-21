@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Updated `teleport-kube-agent` to upstream version `v18.11.13`.
 - Replaced the allow-all network policy with a least-privilege `CiliumNetworkPolicy`, keeping a narrowed `NetworkPolicy` as fallback when Cilium policies are disabled. Agents serving applications or databases can reach them anywhere in the cluster.
+- Updated `teleport-kube-agent` to upstream version `v18.11.18`.
 
 ## [0.13.0] - 2026-11-17
 
